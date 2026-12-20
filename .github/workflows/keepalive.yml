@@ -1,0 +1,27 @@
+name: Keep databases active
+
+on:
+  schedule:
+    - cron: "0 4 * * *"   # daily at 04:00 UTC
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping backend endpoints (waits through the cold start)
+        run: |
+          BASE="https://behaveguard-backend-sfir.onrender.com/api/v1"
+
+          ping() {
+            for i in 1 2 3 4 5; do
+              body=$(curl -s --max-time 120 "$BASE/$1" || true)
+              echo "$1 attempt $i: $(echo "$body" | head -c 300)"
+              if echo "$body" | grep -q "$2"; then return 0; fi
+              sleep 30
+            done
+            return 1
+          }
+
+          ping health '"redis":true'
+          ping supabase-ping '"status":"ok"'
